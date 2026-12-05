@@ -14,3 +14,5 @@
 
 
 2026-12-06 01:31 IST — Phase 5 completed: integrated split, normalized (with GroupKFold OOF train scale residuals to eliminate in-sample calibration leakage), quantile, Gaussian, and adaptive conformal evaluation into `cli.py`; generated `results/metrics.md` and `results/reliability.png`; added single-row throughput to `benchmark.py`. Verification: 17 tests passed; `test/split` coverage 0.925 and `test/normalized` coverage 0.930 at nominal 0.90; runtime 6.21s.
+
+2026-12-06 01:36 IST — Packaging & Phase 6 completed: added `pyproject.toml` (with `pythonpath = ["src"]` for pytest), `.dockerignore`, updated `Dockerfile` (`libgomp1`, `make`, pinned deps, `--no-deps .`), and added `tests/invariants/test_phase6_invariants.py` (interval containment, nesting, binomial coverage tolerance, issuer disjointness, determinism, edge cases, and Hypothesis price monotonicity). Verification: 23 passed, 1 skipped (Hypothesis absent locally); two CLI runs identical apart from timing/memory lines (runtime ~5.0–5.4s). Docker daemon not running on host (`dockerDesktopLinuxEngine` pipe unavailable).

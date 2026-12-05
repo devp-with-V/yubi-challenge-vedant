@@ -6,7 +6,7 @@
 - [x] P3 Comparable baseline and GBM.
 - [x] P4 Conformal uncertainty methods.
 - [x] P5 Evaluation, plots, and benchmark harness.
-- [ ] P6 Invariants, properties, and edge cases.
+- [x] P6 Invariants, properties, and edge cases.
 - [ ] P7 Docker timing verification.
 - [ ] P8 README, submission, and defense notes.
 - [ ] P9 Freeze/tag/final SHA.
