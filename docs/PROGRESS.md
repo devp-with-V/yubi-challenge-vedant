@@ -8,3 +8,5 @@
 
 2026-12-05 00:35 IST — Phase 3 completed: added issuer-safe comparables matrix baseline and deterministic LightGBM spread model (with sklearn portability fallback), feature preprocessing, and pipeline comparison output. Why: establish point-estimation baselines before uncertainty calibration. Verification: 13 tests passed (one non-failing joblib CPU-discovery warning).
 
+2026-12-05 00:45 IST — Phase 4 completed: added finite-sample split conformal, residual-scale normalized conformal, and bounded rolling-alpha adaptive conformal primitives. Why: produce model-agnostic intervals while documenting exchangeability limits. Verification: 15 tests passed (same non-failing joblib CPU-discovery warning).
+

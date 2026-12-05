@@ -26,3 +26,6 @@ model:
   learning_rate: 0.05
   num_leaves: 24
   comparable_k: 12
+conformal:
+  coverage_levels: [0.80, 0.90, 0.95]
+  adaptive_learning_rate: 0.02

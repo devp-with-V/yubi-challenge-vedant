@@ -9,3 +9,6 @@
 ## 2026-12-05 — Continuous spread discounting and prorated stubs
 **Context:** spread must map monotonically to price for interval coverage preservation. **Decision:** discount every dated cashflow with curve plus continuous spread and pro-rate the final coupon stub. **Alternatives:** yield-to-maturity approximation or rounded coupon dates. **Rationale:** direct monotonicity and correct non-integral maturities.
 
+## 2026-12-05 — Calibrate after fitting
+**Context:** model residuals are heteroscedastic and may be non-Gaussian. **Decision:** reserve issuer-disjoint calibration rows for split/normalized conformal scores. **Alternatives:** Gaussian residual assumptions. **Rationale:** finite-sample marginal coverage under exchangeability; adaptive feedback is explicitly only a shift monitor, not a coverage guarantee.
+
