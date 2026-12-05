@@ -12,3 +12,5 @@
 
 2026-12-06 00:10 IST — Phase 5 metric primitives completed: held-out coverage, width, interval score, pinball, MAE/RMSE, monotonic price-bound mapping, group breakouts, and benchmark timing/memory helper added. Verification: known-value metric tests passed; pipeline/report integration remains next.
 
+
+2026-12-06 01:31 IST — Phase 5 completed: integrated split, normalized (with GroupKFold OOF train scale residuals to eliminate in-sample calibration leakage), quantile, Gaussian, and adaptive conformal evaluation into `cli.py`; generated `results/metrics.md` and `results/reliability.png`; added single-row throughput to `benchmark.py`. Verification: 17 tests passed; `test/split` coverage 0.925 and `test/normalized` coverage 0.930 at nominal 0.90; runtime 6.21s.
