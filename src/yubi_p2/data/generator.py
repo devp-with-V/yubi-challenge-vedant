@@ -7,7 +7,7 @@ import json
 import numpy as np
 import pandas as pd
 
-from yubi_p2.pricing.cashflows import price_from_spread
+from yubi_p2.pricing.cashflows import modified_duration_from_spread, price_from_spread
 
 REQUIRED_COLUMNS = {
     "bond_id", "issuer_id", "sector", "rating", "coupon", "maturity_years",
@@ -78,7 +78,7 @@ def generate_universe(config: Mapping[str, object], *, shifted: bool = False) ->
             rows.append({
                 "bond_id": f"{issuer}-{local:02d}", "issuer_id": issuer, "sector": sector,
                 "rating": rating, "coupon": coupon, "maturity_years": maturity,
-                "modified_duration": maturity / (1.0 + coupon + spread / 10_000.0),
+                "modified_duration": modified_duration_from_spread(coupon, maturity, spread, curve),
                 "issue_size": float(rng.lognormal(6.5, 0.7)), "seniority": seniority,
                 "secured": secured, "days_since_last_trade": days, "n_trades_90d": n_trades,
                 "bid_ask_proxy": float(0.1 + (1.0 - liquidity) * 1.8 + maturity * 0.02),

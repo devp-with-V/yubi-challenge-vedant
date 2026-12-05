@@ -4,3 +4,5 @@
 
 2026-12-05 00:15 IST — Phase 1 implemented: deterministic issuer-level synthetic universe, Nelson–Siegel cashflow truth, noisy/stale/missing observations, source schema, issuer-disjoint splits, and a BSE aggregate-only derivation script. Why: establishes known labels for coverage validation without raw-data leakage. Verification: 5 tests passed; CLI generated 989 bonds across disjoint issuer partitions.
 
+2026-12-05 00:25 IST — Phase 2 completed: added dated cashflow schedules with prorated stubs, continuous curve-plus-spread discounting, and duration calculation used by the generator. Why: preserves price/spread monotonicity required for mapping calibrated intervals. Verification: 11 tests passed and CLI run succeeded.
+
