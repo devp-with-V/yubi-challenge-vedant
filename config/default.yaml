@@ -21,3 +21,8 @@ splits:
   train: 0.60
   calibration: 0.20
   test: 0.20
+model:
+  n_estimators: 250
+  learning_rate: 0.05
+  num_leaves: 24
+  comparable_k: 12

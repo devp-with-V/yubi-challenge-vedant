@@ -6,3 +6,5 @@
 
 2026-12-05 00:25 IST — Phase 2 completed: added dated cashflow schedules with prorated stubs, continuous curve-plus-spread discounting, and duration calculation used by the generator. Why: preserves price/spread monotonicity required for mapping calibrated intervals. Verification: 11 tests passed and CLI run succeeded.
 
+2026-12-05 00:35 IST — Phase 3 completed: added issuer-safe comparables matrix baseline and deterministic LightGBM spread model (with sklearn portability fallback), feature preprocessing, and pipeline comparison output. Why: establish point-estimation baselines before uncertainty calibration. Verification: 13 tests passed (one non-failing joblib CPU-discovery warning).
+
