@@ -10,3 +10,5 @@
 
 2026-12-05 00:45 IST — Phase 4 completed: added finite-sample split conformal, residual-scale normalized conformal, and bounded rolling-alpha adaptive conformal primitives. Why: produce model-agnostic intervals while documenting exchangeability limits. Verification: 15 tests passed (same non-failing joblib CPU-discovery warning).
 
+2026-12-06 00:10 IST — Phase 5 metric primitives completed: held-out coverage, width, interval score, pinball, MAE/RMSE, monotonic price-bound mapping, group breakouts, and benchmark timing/memory helper added. Verification: known-value metric tests passed; pipeline/report integration remains next.
+
