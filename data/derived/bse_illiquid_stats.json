@@ -1,0 +1,11 @@
+{
+  "n_rows": 129,
+  "price_q10": 1.2850000000000001,
+  "price_q50": 10.455,
+  "price_q90": 137.73499999999999,
+  "turnover_q10": 0.0,
+  "turnover_q50": 0.195,
+  "turnover_q90": 4.644999999999999,
+  "zero_price_change_share": 0.15503875968992248,
+  "zero_turnover_share": 0.16279069767441862
+}

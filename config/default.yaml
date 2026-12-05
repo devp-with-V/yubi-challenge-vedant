@@ -1,0 +1,23 @@
+seed: 20261205
+data:
+  n_issuers: 180
+  bonds_per_issuer_min: 3
+  bonds_per_issuer_max: 8
+  missing_observed_price_rate: 0.12
+  stale_price_rate: 0.20
+  outlier_rate: 0.03
+  bse_stats_path: data/derived/bse_illiquid_stats.json
+curve:
+  beta0: 0.068
+  beta1: -0.018
+  beta2: 0.012
+  tau: 2.5
+generator:
+  issuer_effect_std_bps: 22.0
+  idiosyncratic_std_bps: 15.0
+  illiquidity_noise_bps: 28.0
+  maturity_noise_bps_per_year: 1.8
+splits:
+  train: 0.60
+  calibration: 0.20
+  test: 0.20
