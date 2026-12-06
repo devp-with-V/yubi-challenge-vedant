@@ -30,13 +30,18 @@ def _derived_stats(path: str) -> dict[str, float]:
     return {str(k): float(v) for k, v in value.items() if isinstance(v, (int, float))}
 
 
-def generate_universe(config: Mapping[str, object], *, shifted: bool = False) -> pd.DataFrame:
-    """Generate a deterministic bond universe, optionally with distribution shift."""
-    seed = int(config["seed"]) + (1 if shifted else 0)
+def generate_universe(
+    config: Mapping[str, object], *, shifted: bool = False, heavy_tailed: bool = False
+) -> pd.DataFrame:
+    """Generate a deterministic bond universe, optionally with shift or heavy-tailed residuals."""
+    seed = int(config["seed"]) + (1 if shifted else 0) + (2 if heavy_tailed else 0)
     rng = np.random.default_rng(seed)
     data = config["data"]
     generator = config["generator"]
     curve = config["curve"]
+    stress = config.get("stress", {}) if isinstance(config.get("stress", {}), Mapping) else {}
+    tail_df = float(stress.get("heavy_tail_df", 3.0))
+    tail_scale = float(stress.get("heavy_tail_scale", 1.0))
     if not isinstance(data, Mapping) or not isinstance(generator, Mapping) or not isinstance(curve, Mapping):
         raise ValueError("data, generator, and curve sections must be mappings")
     stats = _derived_stats(str(data["bse_stats_path"]))
@@ -46,7 +51,10 @@ def generate_universe(config: Mapping[str, object], *, shifted: bool = False) ->
     rows: list[dict[str, object]] = []
     for issuer_number in range(int(data["n_issuers"])):
         issuer = f"ISS{issuer_number:04d}"
-        issuer_effect = rng.normal(0.0, float(generator["issuer_effect_std_bps"]))
+        if heavy_tailed:
+            issuer_effect = float(rng.standard_t(tail_df) * float(generator["issuer_effect_std_bps"]) * tail_scale)
+        else:
+            issuer_effect = float(rng.normal(0.0, float(generator["issuer_effect_std_bps"])))
         bonds = int(rng.integers(int(data["bonds_per_issuer_min"]), int(data["bonds_per_issuer_max"]) + 1))
         for local in range(bonds):
             rating = str(rng.choice(list(_RATING_BPS)))
@@ -59,9 +67,13 @@ def generate_universe(config: Mapping[str, object], *, shifted: bool = False) ->
             seniority = str(rng.choice(list(_SENIORITY_BPS), p=[0.78, 0.22]))
             secured = bool(rng.random() < 0.67)
             base_sector = _SECTOR_BPS.get(sector, 35.0)
+            idio = (
+                float(rng.standard_t(tail_df) * float(generator["idiosyncratic_std_bps"]) * tail_scale)
+                if heavy_tailed
+                else float(rng.normal(0.0, float(generator["idiosyncratic_std_bps"])))
+            )
             spread = (_RATING_BPS[rating] + base_sector + _SENIORITY_BPS[seniority]
-                      + 3.0 * maturity + issuer_effect - (9.0 if secured else 0.0)
-                      + rng.normal(0.0, float(generator["idiosyncratic_std_bps"])))
+                      + 3.0 * maturity + issuer_effect - (9.0 if secured else 0.0) + idio)
             if shifted:
                 spread += 65.0 + 1.5 * maturity
             true_price = price_from_spread(coupon, maturity, spread, curve)

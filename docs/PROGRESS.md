@@ -20,3 +20,5 @@
 2026-12-06 01:37 IST — Phase 8 & 9 completed: added `docs/DEFENSE.md`, `SUBMISSION.md` (585 words <= 800, grounded in `results/metrics.md` and `docs/AI_AUDIT_LOG.md`), and `tests/unit/test_submission.py`. Verification: 24 passed, 1 skipped (Hypothesis absent locally). Ready to commit and tag `freeze`.
 
 2026-12-06 10:52 IST — Scaled `config/default.yaml` to 400 issuers / 15,019 bonds (`9026` train / `2996` cal / `2997` test), verified `docker build -t yubi-p2 .` and two `docker run --rm yubi-p2` runs (21.56s, identical non-timing output), updated `Dockerfile` and `test_phase6_invariants.py` (cluster-level issuer count for binomial tolerance), and synced `results/metrics.md`, `SUBMISSION.md`, and `docs/DEFENSE.md` to Docker output.
+
+2026-12-06 10:56 IST — Added Student-t(df=3) `heavy_tail` stress scenario (`config/default.yaml`, `generator.py`, `cli.py`), labeled benchmark peak memory as Python-traced only (excluding LightGBM native memory), and added `cli.py price` command with SHAP/importance top drivers and unit/binomial tests. Verified inside Docker: 25.61s end-to-end `run`, `price` CLI JSON output, and `27 passed` in `pytest`.

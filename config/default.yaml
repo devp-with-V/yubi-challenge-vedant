@@ -29,3 +29,6 @@ model:
 conformal:
   coverage_levels: [0.80, 0.90, 0.95]
   adaptive_learning_rate: 0.02
+stress:
+  heavy_tail_df: 3
+  heavy_tail_scale: 1.0

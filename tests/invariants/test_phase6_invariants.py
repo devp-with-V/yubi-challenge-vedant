@@ -134,3 +134,18 @@ def test_hypothesis_price_monotonicity_and_positivity() -> None:
         assert p2 < p1
 
     check()
+
+
+def test_heavy_tail_split_conformal_within_binomial_tolerance() -> None:
+    cfg = load_config(Path(__file__).parents[2] / "config/default.yaml")
+    parts = issuer_splits(generate_universe(cfg, heavy_tailed=True), cfg["splits"], int(cfg["seed"]))
+    gbm = SpreadGBM(int(cfg["seed"]), cfg["model"]).fit(parts["train"])
+    cal = parts["calibration"]
+    split = SplitConformal().fit(cal.true_spread_bps.to_numpy(), gbm.predict(cal))
+    test = parts["test"]
+    point = gbm.predict(test)
+    lo, hi = split.predict(point, 0.90)
+    emp = coverage(test.true_spread_bps.to_numpy(), lo, hi)
+    n_issuers = max(1, int(test["issuer_id"].nunique()))
+    tol = 3.0 * math.sqrt(0.90 * 0.10 / n_issuers)
+    assert abs(emp - 0.90) <= tol, f"heavy_tail split coverage {emp:.3f} outside 0.90 +/- {tol:.3f}"

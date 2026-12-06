@@ -8,6 +8,7 @@ import time
 
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 from sklearn.model_selection import GroupKFold
 
 from yubi_p2.config import load_config
@@ -26,7 +27,8 @@ from yubi_p2.eval.metrics import (
     price_bounds,
 )
 from yubi_p2.models import ComparablePricer, QuantileGBM, SpreadGBM
-from yubi_p2.pricing.cashflows import price_from_spread
+from yubi_p2.models.gbm import FEATURES
+from yubi_p2.pricing.cashflows import modified_duration_from_spread, price_from_spread
 
 
 def _oof_abs_residuals(train_frame, seed: int, model_params: dict[str, object], n_splits: int = 5) -> np.ndarray:
@@ -99,7 +101,7 @@ def _write_report(records, reliability_rows, baseline_metrics, bench_stats, elap
         "## Inference Benchmark (held-out test)",
         f"- Latency p50/p95/p99 (single): {bench_stats['p50_ms']:.2f} / {bench_stats['p95_ms']:.2f} / {bench_stats['p99_ms']:.2f} ms",
         f"- Throughput (single / batch): {bench_stats['single_throughput_per_s']:.1f} / {bench_stats['batch_throughput_per_s']:.1f} bonds/s",
-        f"- Peak Python traced memory: {bench_stats['peak_memory_mb']:.3f} MB",
+        f"- Peak memory (Python-traced only, excludes LightGBM native memory): {bench_stats['peak_memory_mb']:.3f} MB",
     ])
 
     Path("results/metrics.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -120,12 +122,69 @@ def _write_report(records, reliability_rows, baseline_metrics, bench_stats, elap
     plt.close()
 
 
+def _price_single(args, config) -> None:
+    bond: dict[str, object] = {}
+    if args.bond:
+        bond = json.loads(Path(args.bond).read_text(encoding="utf-8"))
+    defaults: dict[str, object] = {
+        "sector": args.sector or bond.get("sector", "industrials"),
+        "rating": args.rating or bond.get("rating", "BBB"),
+        "coupon": float(args.coupon if args.coupon is not None else bond.get("coupon", 0.075)),
+        "maturity_years": float(args.maturity_years if args.maturity_years is not None else bond.get("maturity_years", 5.0)),
+        "issue_size": float(bond.get("issue_size", 500.0)),
+        "seniority": bond.get("seniority", "senior"),
+        "secured": bool(bond.get("secured", True)),
+        "days_since_last_trade": float(bond.get("days_since_last_trade", np.nan)),
+        "n_trades_90d": float(bond.get("n_trades_90d", np.nan)),
+        "bid_ask_proxy": float(bond.get("bid_ask_proxy", np.nan)),
+        "liquidity_score": float(bond.get("liquidity_score", np.nan)),
+        "observed_price": float(bond["observed_price"]) if bond.get("observed_price") is not None else np.nan,
+    }
+    defaults["modified_duration"] = float(
+        bond["modified_duration"]
+        if bond.get("modified_duration") is not None
+        else modified_duration_from_spread(float(defaults["coupon"]), float(defaults["maturity_years"]), 150.0, config["curve"])
+    )
+    bond_frame = pd.DataFrame([{k: defaults[k] for k in FEATURES}])
+
+    frame = SyntheticSource(config).load()
+    partitions = issuer_splits(frame, config["splits"], int(config["seed"]))
+    gbm = SpreadGBM(int(config["seed"]), config["model"]).fit(partitions["train"])
+    cal_frame = partitions["calibration"]
+    split = SplitConformal().fit(cal_frame.true_spread_bps.to_numpy(), gbm.predict(cal_frame))
+
+    point_spread = float(gbm.predict(bond_frame)[0])
+    s_lo, s_hi = split.predict(np.array([point_spread]), float(args.coverage))
+    coupon, maturity = float(defaults["coupon"]), float(defaults["maturity_years"])
+    point_price = price_from_spread(coupon, maturity, point_spread, config["curve"])
+    p_lo = price_from_spread(coupon, maturity, float(s_hi[0]), config["curve"])
+    p_hi = price_from_spread(coupon, maturity, float(s_lo[0]), config["curve"])
+    result = {
+        "coverage_level": float(args.coverage),
+        "point_price": round(point_price, 4),
+        "price_interval": [round(p_lo, 4), round(p_hi, 4)],
+        "point_spread_bps": round(point_spread, 2),
+        "spread_interval_bps": [round(float(s_lo[0]), 2), round(float(s_hi[0]), 2)],
+        "top_drivers": gbm.explain_top_drivers(bond_frame, top_k=5),
+    }
+    print(json.dumps(result, indent=2))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Yubi P2 valuation CLI")
-    parser.add_argument("command", choices=["run", "bench"])
-    parser.add_argument("--config", required=True)
+    parser.add_argument("command", choices=["run", "bench", "price"])
+    parser.add_argument("--config", default="config/default.yaml")
+    parser.add_argument("--bond", help="Path to JSON bond specification")
+    parser.add_argument("--coverage", type=float, default=0.90)
+    parser.add_argument("--coupon", type=float)
+    parser.add_argument("--maturity-years", type=float)
+    parser.add_argument("--rating")
+    parser.add_argument("--sector")
     args = parser.parse_args()
     config = load_config(args.config)
+    if args.command == "price":
+        _price_single(args, config)
+        return
     started = time.perf_counter()
     frame = SyntheticSource(config).load()
     partitions = issuer_splits(frame, config["splits"], int(config["seed"]))
@@ -183,6 +242,26 @@ def main() -> None:
                 highs.append(high[0])
                 adaptive.update(float(y_val), float(low[0]), float(high[0]))
             records.append((set_name, _evaluate("adaptive", test, point, np.array(lows), np.array(highs), config["curve"], 0.90)))
+
+    heavy_parts = issuer_splits(generate_universe(config, heavy_tailed=True), config["splits"], int(config["seed"]))
+    heavy_gbm = SpreadGBM(int(config["seed"]), config["model"]).fit(heavy_parts["train"])
+    heavy_cal = heavy_parts["calibration"]
+    heavy_cal_y = heavy_cal.true_spread_bps.to_numpy()
+    heavy_cal_pt = heavy_gbm.predict(heavy_cal)
+    heavy_split = SplitConformal().fit(heavy_cal_y, heavy_cal_pt)
+    heavy_oof = _oof_abs_residuals(heavy_parts["train"], int(config["seed"]), config["model"])
+    heavy_norm = NormalizedConformal(int(config["seed"]), config["model"]).fit(
+        heavy_cal, heavy_cal_y, heavy_cal_pt, scale_frame=heavy_parts["train"], scale_residuals=heavy_oof
+    )
+    heavy_test = heavy_parts["test"]
+    heavy_pt = heavy_gbm.predict(heavy_test)
+    heavy_gauss_rad = np.std(heavy_cal_y - heavy_cal_pt) * 1.645
+    for method, low, high in (
+        ("gaussian", heavy_pt - heavy_gauss_rad, heavy_pt + heavy_gauss_rad),
+        ("split", *heavy_split.predict(heavy_pt, 0.90)),
+        ("normalized", *heavy_norm.predict(heavy_test, heavy_pt, 0.90)),
+    ):
+        records.append(("heavy_tail", _evaluate(method, heavy_test, heavy_pt, low, high, config["curve"], 0.90)))
 
     test_point = gbm.predict(test_frame)
     test_y = test_frame.true_spread_bps.to_numpy()

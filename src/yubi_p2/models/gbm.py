@@ -68,3 +68,34 @@ class SpreadGBM:
         if not np.isfinite(values).all():
             raise ValueError("model produced non-finite predictions")
         return values
+
+    def explain_top_drivers(self, frame: pd.DataFrame, top_k: int = 5) -> list[dict[str, float | str]]:
+        """Return top spread drivers for the first row using LightGBM SHAP contributions or fallback importances."""
+        if self.model is None:
+            raise RuntimeError("fit must be called before explain_top_drivers")
+        pre = self.model.named_steps["features"]
+        est = self.model.named_steps["estimator"]
+        x_trans = pre.transform(frame.loc[:, FEATURES].iloc[:1])
+        names = list(pre.get_feature_names_out())
+        grouped: dict[str, float] = {}
+        if self.backend == "lightgbm":
+            contrib = np.asarray(est.predict(x_trans, pred_contrib=True), dtype=float)[0, :-1]
+            for raw_name, val in zip(names, contrib):
+                feat = raw_name.split("__", 1)[-1]
+                for base in CATEGORICAL:
+                    if feat.startswith(f"{base}_"):
+                        feat = base
+                        break
+                grouped[feat] = grouped.get(feat, 0.0) + float(val)
+            ranked = sorted(grouped.items(), key=lambda kv: abs(kv[1]), reverse=True)[:top_k]
+            return [{"feature": k, "contribution_bps": round(v, 3)} for k, v in ranked]
+        importances = getattr(est, "feature_importances_", np.ones(len(names)))
+        for raw_name, val in zip(names, importances):
+            feat = raw_name.split("__", 1)[-1]
+            for base in CATEGORICAL:
+                if feat.startswith(f"{base}_"):
+                    feat = base
+                    break
+            grouped[feat] = grouped.get(feat, 0.0) + float(val)
+        ranked = sorted(grouped.items(), key=lambda kv: abs(kv[1]), reverse=True)[:top_k]
+        return [{"feature": k, "importance": round(v, 4)} for k, v in ranked]

@@ -22,16 +22,18 @@ Pipeline flow: `config/default.yaml -> SyntheticSource -> issuer_splits -> Compa
 - **Reliability across `[0.80, 0.90, 0.95]`**: `split` achieves `[0.789, 0.881, 0.939]` (widths `[63.43, 79.74, 96.53]` bps); `normalized` achieves `[0.784, 0.886, 0.945]` (widths `[64.29, 81.99, 100.19]` bps) (`results/reliability.png`).
 - **Group breakdowns (`split` at `0.90`)**: liquidity `{high: 0.880, medium: 0.877, low: 0.886}`; maturity `{short: 0.855, medium: 0.894, long: 0.883}`; rating `{AAA: 0.878, AA: 0.878, A: 0.893, BBB: 0.885, BB: 0.870}`.
 
-## 5. Distribution Shift & Adaptive Monitor
-On the `shifted` test set (spread MAE `71.31` bps), static `split` coverage drops to `0.112` (interval score `735.29`). `AdaptiveConformal` (`learning_rate=0.02`) updates `alpha` online, widening mean width to `150.11` bps and recovering coverage to `0.574` (interval score `297.03`, pinball `7.43`).
+## 5. Distribution Shift, Heavy-Tail Stress & Adaptive Monitor
+- On the `shifted` test set (spread MAE `71.31` bps), static `split` coverage drops to `0.112` (interval score `735.29`). `AdaptiveConformal` (`learning_rate=0.02`) updates `alpha` online, widening mean width to `150.11` bps and recovering coverage to `0.574` (interval score `297.03`, pinball `7.43`).
+- On the `heavy_tail` stress set (Student-t, `df=3` residuals, spread MAE `29.98` bps), `gaussian` achieves `0.880` (`117.86` bps), `split` achieves `0.868` (`111.89` bps, within issuer-cluster binomial tolerance), and `normalized` achieves `0.878` (`132.61` bps).
 
-## 6. Performance & Reproducibility
-- **Docker end-to-end runtime**: `21.56s` (`config/default.yaml`, seed `20261205`).
-- **Inference benchmark (Docker held-out test)**: single-row latency `p50=7.79 ms`, `p95=8.97 ms`, `p99=10.45 ms`; throughput `125.3` bonds/s (single) and `77321.9` bonds/s (batch); peak Python traced memory `1.626 MB`.
+## 6. Performance, CLI & Reproducibility
+- **Docker end-to-end runtime**: `25.61s` (`config/default.yaml`, seed `20261205`).
+- **Inference benchmark (Docker held-out test)**: single-row latency `p50=7.83 ms`, `p95=8.79 ms`, `p99=8.99 ms`; throughput `125.4` bonds/s (single) and `76895.9` bonds/s (batch); peak memory `1.650 MB` (Python-traced only, excludes LightGBM native memory).
+- **Single-bond CLI (`cli.py price`)**: outputs point price, confidence interval, spread, and LightGBM SHAP top drivers.
 - **Determinism**: Two consecutive `docker run --rm yubi-p2` runs produce identical outputs apart from runtime/latency lines.
 
 ## 7. Verification
-`docker run --rm yubi-p2 python -m pytest -q` passes all `25` tests (unit, invariant, edge-case, submission word-count, and Hypothesis property tests).
+`docker run --rm yubi-p2 python -m pytest -q` passes all `27` tests (unit, CLI `price`, invariant, heavy-tail binomial, edge-case, submission word-count, and Hypothesis property tests).
 
 ## 8. AI Tools & Audit Log
 Tools used: **Codex**, **Antigravity**, and **Claude**.
