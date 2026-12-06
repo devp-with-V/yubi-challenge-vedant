@@ -14,5 +14,12 @@ Run the full pipeline with one command:
 make run
 ```
 
+Pinned container execution and full test suite (including Hypothesis property tests):
+
+```bash
+make docker-run
+make docker-test
+```
+
 See `docs/ARCHITECTURE.md` for design, assumptions, and extension points.
 

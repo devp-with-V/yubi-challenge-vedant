@@ -7,7 +7,9 @@ from yubi_p2.eval.metrics import coverage, error_metrics, interval_score, mean_w
 
 
 def test_interval_metrics_known_values() -> None:
-    y = np.array([1., 3.]); lower = np.array([0., 2.]); upper = np.array([2., 2.5])
+    y = np.array([1., 3.])
+    lower = np.array([0., 2.])
+    upper = np.array([2., 2.5])
     assert coverage(y, lower, upper) == 0.5
     assert mean_width(lower, upper) == 1.25
     assert interval_score(y, lower, upper, 0.8) == pytest.approx(3.75)
