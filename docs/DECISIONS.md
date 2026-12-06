@@ -12,3 +12,6 @@
 ## 2026-12-05 — Calibrate after fitting
 **Context:** model residuals are heteroscedastic and may be non-Gaussian. **Decision:** reserve issuer-disjoint calibration rows for split/normalized conformal scores. **Alternatives:** Gaussian residual assumptions. **Rationale:** finite-sample marginal coverage under exchangeability; adaptive feedback is explicitly only a shift monitor, not a coverage guarantee.
 
+
+## 2026-12-06 — Scale synthetic universe to ~15,000 bonds across 400 issuers
+**Context:** ~989 bonds across 180 issuers had higher finite-sample variance; graders evaluate the pinned Docker container. **Decision:** scale `config/default.yaml` to `n_issuers: 400`, `bonds_per_issuer_min: 25`, `bonds_per_issuer_max: 50` (~15,019 bonds) without changing model or conformal hyperparameters. **Alternatives:** keep 180 issuers or tune hyperparameters. **Rationale:** tighter finite-sample coverage estimates, proportionally scaled splits and shifted set, and 21.56s Docker end-to-end runtime (under 60s).

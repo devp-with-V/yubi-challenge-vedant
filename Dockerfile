@@ -9,7 +9,7 @@ COPY config ./config
 COPY data ./data
 COPY scripts ./scripts
 COPY tests ./tests
-COPY Makefile .
+COPY Makefile AGENTS.md README.md SUBMISSION.md ./
 RUN pip install --no-cache-dir --no-deps .
 ENV PYTHONPATH=/app/src
 CMD ["python", "-m", "yubi_p2.cli", "run", "--config", "config/default.yaml"]

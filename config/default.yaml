@@ -1,8 +1,8 @@
 seed: 20261205
 data:
-  n_issuers: 180
-  bonds_per_issuer_min: 3
-  bonds_per_issuer_max: 8
+  n_issuers: 400
+  bonds_per_issuer_min: 25
+  bonds_per_issuer_max: 50
   missing_observed_price_rate: 0.12
   stale_price_rate: 0.20
   outlier_rate: 0.03

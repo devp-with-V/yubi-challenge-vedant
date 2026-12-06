@@ -7,7 +7,7 @@
 - [x] P4 Conformal uncertainty methods.
 - [x] P5 Evaluation, plots, and benchmark harness.
 - [x] P6 Invariants, properties, and edge cases.
-- [ ] P7 Docker timing verification (blocked: Docker daemon not running on host).
+- [x] P7 Docker timing verification.
 - [x] P8 README, submission, and defense notes.
 - [x] P9 Freeze/tag/final SHA.
 

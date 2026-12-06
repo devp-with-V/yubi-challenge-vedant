@@ -1,13 +1,13 @@
 # Handoff
 
 ## Current state
-Feature-complete and frozen at tag `freeze`. All phases except host Docker execution (Docker Desktop Linux engine pipe unavailable in this Windows session) are complete and verified.
+Feature-complete and frozen at tag `freeze`. Synthetic universe scaled to 15,019 bonds across 400 issuers (`9026` train / `2996` calibration / `2997` test). Docker build and two consecutive Docker runs succeeded in 21.56s with identical non-timing output, and `results/metrics.md` matches the Docker output.
 
 ## Verify
-`python -m pytest -q` (24 passed, 1 skipped locally for Hypothesis); `PYTHONPATH=src python -m yubi_p2.cli run --config config/default.yaml`; `PYTHONPATH=src python -m yubi_p2.cli bench --config config/default.yaml`. On a host with Docker running: `docker build -t yubi-p2 . && docker run --rm yubi-p2`.
+`docker build -t yubi-p2 . && docker run --rm -v "${PWD}/results:/app/results" yubi-p2` (21.56s); `docker run --rm yubi-p2 python -m pytest -q` (25 passed); `docker run --rm yubi-p2 python -m ruff check src tests scripts`.
 
 ## Known issues/open questions
-Docker Desktop Linux engine (`//./pipe/dockerDesktopLinuxEngine`) was not running on the Windows host during this session, so `docker build` / `docker run` should be executed on a machine with Docker Engine active before final container submission.
+None.
 
 ## Files touched
-`SUBMISSION.md`, `docs/{DEFENSE,TASKS,PROGRESS,HANDOFF}.md`, `tests/unit/test_submission.py`.
+`config/default.yaml`, `Dockerfile`, `tests/invariants/test_phase6_invariants.py`, `SUBMISSION.md`, `docs/{DEFENSE,TASKS,DECISIONS,PROGRESS,HANDOFF}.md`, `results/{metrics.md,reliability.png}`.

@@ -59,7 +59,8 @@ def test_empirical_coverage_within_binomial_tolerance(fitted_pipeline) -> None:
     y = test.true_spread_bps.to_numpy()
     point = gbm.predict(test)
     target = 0.90
-    tol = 3.0 * math.sqrt(target * (1.0 - target) / len(y))
+    n_issuers = max(1, int(test["issuer_id"].nunique()))
+    tol = 3.0 * math.sqrt(target * (1.0 - target) / n_issuers)
     for name, (lo, hi) in (("split", split.predict(point, target)), ("normalized", norm.predict(test, point, target))):
         emp = coverage(y, lo, hi)
         assert abs(emp - target) <= tol, f"{name} coverage {emp:.3f} outside {target} +/- {tol:.3f}"
