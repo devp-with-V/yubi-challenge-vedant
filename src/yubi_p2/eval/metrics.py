@@ -54,3 +54,27 @@ def breakdown(frame: pd.DataFrame, y: np.ndarray, lower: np.ndarray, upper: np.n
             idx = np.asarray(list(indices))
             result[column][str(group)] = coverage(np.asarray(y)[idx], np.asarray(lower)[idx], np.asarray(upper)[idx])
     return result
+
+
+def issuer_bootstrap_ci(
+    frame: pd.DataFrame,
+    y: np.ndarray,
+    lower: np.ndarray,
+    upper: np.ndarray,
+    seed: int,
+    n_boot: int = 1000,
+    alpha: float = 0.05,
+) -> tuple[float, float]:
+    """Return cluster-bootstrap confidence interval for coverage by resampling issuers."""
+    hits = ((np.asarray(lower) <= np.asarray(y)) & (np.asarray(y) <= np.asarray(upper))).astype(float)
+    grouped = pd.DataFrame({"issuer_id": frame["issuer_id"].to_numpy(), "hit": hits}).groupby("issuer_id")["hit"]
+    issuer_hits = grouped.sum().to_numpy(dtype=float)
+    issuer_counts = grouped.count().to_numpy(dtype=float)
+    n_issuers = len(issuer_hits)
+    if n_issuers == 0:
+        raise ValueError("non-empty frame with issuer_id required")
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, n_issuers, size=(n_boot, n_issuers))
+    boot_cov = issuer_hits[idx].sum(axis=1) / issuer_counts[idx].sum(axis=1)
+    lo, hi = np.percentile(boot_cov, [100.0 * alpha / 2.0, 100.0 * (1.0 - alpha / 2.0)])
+    return float(lo), float(hi)

@@ -22,6 +22,7 @@ from yubi_p2.eval.metrics import (
     coverage,
     error_metrics,
     interval_score,
+    issuer_bootstrap_ci,
     mean_width,
     pinball_loss,
     price_bounds,
@@ -60,7 +61,7 @@ def _evaluate(name, frame, point, lower, upper, curve, level):
     }
 
 
-def _write_report(records, reliability_rows, baseline_metrics, bench_stats, elapsed, config):
+def _write_report(records, reliability_rows, baseline_metrics, boot_cis, bench_stats, elapsed, config):
     Path("results").mkdir(exist_ok=True)
     lines = [
         "# Held-out Evaluation",
@@ -85,6 +86,10 @@ def _write_report(records, reliability_rows, baseline_metrics, bench_stats, elap
         lines.append(f"  - coverage breakdown: `{json.dumps(record['breakdown'], sort_keys=True)}`")
 
     lines.extend([
+        "",
+        "## Issuer-Cluster Bootstrap 95% CI at Nominal 0.90 (held-out test)",
+        f"- test/split: [{boot_cis['split'][0]:.3f}, {boot_cis['split'][1]:.3f}]",
+        f"- test/normalized: [{boot_cis['normalized'][0]:.3f}, {boot_cis['normalized'][1]:.3f}]",
         "",
         "## Reliability Across Nominal Levels (held-out test)",
         "| nominal | split coverage | split width (bps) | normalized coverage | normalized width (bps) |",
@@ -265,6 +270,12 @@ def main() -> None:
 
     test_point = gbm.predict(test_frame)
     test_y = test_frame.true_spread_bps.to_numpy()
+    s90_lo, s90_hi = split.predict(test_point, 0.90)
+    n90_lo, n90_hi = normalized.predict(test_frame, test_point, 0.90)
+    boot_cis = {
+        "split": issuer_bootstrap_ci(test_frame, test_y, s90_lo, s90_hi, int(config["seed"])),
+        "normalized": issuer_bootstrap_ci(test_frame, test_y, n90_lo, n90_hi, int(config["seed"])),
+    }
     reliability_rows = []
     for level in config["conformal"]["coverage_levels"]:
         lvl = float(level)
@@ -279,7 +290,7 @@ def main() -> None:
         })
 
     bench_stats = benchmark(gbm.predict, test_frame)
-    _write_report(records, reliability_rows, baseline_metrics, bench_stats, time.perf_counter() - started, config)
+    _write_report(records, reliability_rows, baseline_metrics, boot_cis, bench_stats, time.perf_counter() - started, config)
     print(Path("results/metrics.md").read_text(encoding="utf-8"))
 
 

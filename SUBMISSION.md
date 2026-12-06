@@ -1,47 +1,61 @@
-# Problem 2 Submission: Illiquid Fixed-Income Valuation Engine
+# Problem 2 - Illiquid Asset Valuation & Uncertainty Calibration
 
-- **Problem**: Problem 2 — Illiquid Fixed-Income Valuation Engine
 - **Candidate**: Vedant Tendulkar
-- **Institution**: VIT Bhopal | Roll: `<ROLL_NO>`
+- **Institution & Roll**: VIT Bhopal | 23BSA10114
 - **Repository**: https://github.com/devp-with-V/yubi-challenge-vedant
-- **Target Commit**: `<COMMIT_HASH>`
+- **Target Commit Hash**: `<COMMIT_HASH>`
 
-## 1. Problem & Approach
-Illiquid corporate bonds lack continuous quotes, making point-only pricing unreliable. We build a deterministic valuation engine that predicts credit spreads in basis points, maps spread intervals monotonically to clean prices via dated cashflow discounting, and calibrates prediction intervals with conformal prediction.
+## 1. Problem Definition
+Illiquid corporate bonds trade infrequently with noisy, stale, or missing quotes. Point predictions hide tail risk, so desks need calibrated price intervals with explicit guarantees and failure modes.
 
-## 2. Architecture & Data Discipline
-Pipeline: `config/default.yaml -> SyntheticSource -> issuer_splits -> ComparablePricer / SpreadGBM -> Conformal -> evaluation`.
-- **Synthetic truth**: Data is synthetic (`15,019` bonds, `400` issuers) and parameterized by aggregate BSE illiquidity statistics (`data/derived/bse_illiquid_stats.json`). Equity-derived BSE stats are used solely for realistic staleness/liquidity calibration; raw BSE CSVs stay private under `data/raw/`.
-- **Issuer-disjoint splits**: `9026` train (`240` issuers), `2996` calibration (`80` issuers), `2997` test (`80` issuers). Calibration rows never enter model fitting or test metrics.
+## 2. Solution Approach
+From the user's view, the workflow takes three steps:
+1. **Generate/load bonds**: `SyntheticSource` builds `15,019` bonds across `400` issuers (`9026` train / `240` issuers, `2996` calibration / `80` issuers, `2997` test / `80` issuers), parameterized by aggregate BSE illiquidity stats (`data/derived/bse_illiquid_stats.json`; equity data used only for realism).
+2. **Price a bond with interval**: `cli.py price` returns point price, spread, confidence interval, and top drivers.
+3. **Read the report**: `cli.py run` writes `results/metrics.md` and `results/reliability.png`.
 
-## 3. Pricing & Monotonicity
-`src/yubi_p2/pricing/cashflows.py` constructs dated coupon schedules with prorated final stubs and discounts cashflows using a Nelson-Siegel curve plus continuous spread. Strict monotonicity in spread maps `[L, U]` directly to `[price(U), price(L)]` with identical coverage.
+Trade-offs: synthetic truth enables measurable coverage without fabricating fair values; reserving 20% of issuers for calibration trades training size for finite-sample coverage.
 
-## 4. Models & Uncertainty Calibration (Docker Source of Truth)
-- **Point accuracy (test)**: `ComparablePricer` spread MAE `29.58` bps (`37.40` RMSE), price MAE `1.450`; `SpreadGBM` spread MAE `20.30` bps (`25.43` RMSE), price MAE `0.996` (`1.362` RMSE).
-- **Intervals at nominal `0.90` (test)**:
-  - `gaussian`: `0.886` coverage, `81.04` bps width, `105.94` interval score.
-  - `quantile` (`QuantileGBM` `0.05`/`0.95`): under-covers nominal at `0.882` (`85.80` bps width, `112.88` IS) because uncalibrated training quantiles lack finite-sample residual correction.
-  - `split`: `0.881` coverage, `79.74` bps width, `106.16` IS, `2.65` pinball.
-  - `normalized` (5-fold GroupKFold OOF train scale): `0.886` coverage, `81.99` bps width, `106.96` IS.
-- **Reliability `[0.80, 0.90, 0.95]`**: `split` `[0.789, 0.881, 0.939]`; `normalized` `[0.784, 0.886, 0.945]`.
-- **Breakdowns (`split` at `0.90`)**: liquidity `{high: 0.880, medium: 0.877, low: 0.886}`; maturity `{short: 0.855, medium: 0.894, long: 0.883}`; rating `{AAA: 0.878, AA: 0.878, A: 0.893, BBB: 0.885, BB: 0.870}`.
+## 3. User Interface Design
+Single-bond CLI (`python -m yubi_p2.cli price --coupon 0.08 --maturity-years 6.5 --rating BBB --sector industrials --coverage 0.90`) prints JSON:
+```json
+{"coverage_level": 0.9, "point_price": 95.9983, "price_interval": [94.0504, 97.9929],
+ "point_spread_bps": 220.42, "spread_interval_bps": [180.54, 260.29],
+ "top_drivers": [{"feature": "rating", "contribution_bps": 38.77}]}
+```
+Full runs (`make run` / `make docker-run`) write `results/metrics.md` and `results/reliability.png`.
 
-## 5. Distribution Shift, Heavy-Tail Stress & Exchangeability Limits
-Conformal's finite-sample guarantee assumes exchangeability. On the `shifted` set (`+65 + 1.5*maturity` bps jump + unseen sector, spread MAE `71.31` bps), exchangeability breaks: static `split` drops to `0.112` (`735.29` IS). `AdaptiveConformal` (`lr=0.02`) widens intervals to `150.11` bps and lifts coverage to `0.574` (`297.03` IS), still far below `0.90` because bounded online `alpha` updates lag a large sustained mean shift.
-On the exchangeable `heavy_tail` stress set (Student-t `df=3`, spread MAE `29.98` bps), `gaussian` gets `0.880` (`117.86` bps), `split` gets `0.868` (`111.89` bps, within issuer-cluster binomial tolerance), and `normalized` gets `0.878` (`132.61` bps).
+## 4. System Architecture & Technical Approach
+`config -> SyntheticSource -> issuer_splits -> ComparablePricer / SpreadGBM -> Conformal -> evaluation`.
+- **Spread target & monotone pricing**: Predicting credit spread isolates issuer/liquidity risk; dated cashflow discounting (`curve + continuous spread`, prorated stubs) maps `[L, U]` spreads monotonically to `[price(U), price(L)]`.
+- **Issuer-disjoint splits**: Whole-issuer splits test unseen issuers (`80` calibration issuers).
+- **Models & conformal**: `SpreadGBM` beats `ComparablePricer` (`20.30` vs `29.58` bps MAE). `SplitConformal` uses `ceil((n+1)*(1-alpha))/n` for marginal coverage under issuer-level exchangeability; `NormalizedConformal` scales intervals via 5-fold GroupKFold OOF train residuals; `AdaptiveConformal` tracks shift via online `alpha` updates.
 
-## 6. Performance, CLI & 10x Scale
-- **Docker runtime**: `25.61s` (`config/default.yaml`, seed `20261205`).
-- **Benchmark**: latency `p50=7.83 ms`, `p95=8.79 ms`, `p99=8.99 ms`; throughput `125.4` (single) / `76895.9` bonds/s (batch); peak memory `1.650 MB` (Python-traced only, excludes LightGBM native memory).
-- **Single-bond CLI (`cli.py price`)**: outputs point price, confidence interval, spread, and LightGBM SHAP top drivers.
-- **10x scale (~150k bonds)**: bottlenecks are 5-fold GroupKFold OOF training, sequential `QuantileGBM` fits, and Python `itertuples` cashflow discounting; fixes are vectorized NumPy discounting, capped OOF subsample for scale estimation, and multi-threaded LightGBM (`n_jobs`).
+## 5. Invariants, Concurrency & Edge Conditions
+Verified across `28` Docker tests (including Hypothesis):
+- `lower <= point <= upper` in spread/price space; nested intervals across `[0.80, 0.90, 0.95]`.
+- Price positive, finite, and strictly decreasing in spread; issuer-disjoint splits; fixed-seed determinism.
+- Fitted models and calibrators are stateless and immutable, making batch scoring thread-safe.
+- Edge cases tested: unseen issuer/sector, zero coupon, extreme maturities (`0.1`, `45.0` yrs), and `NaN` features.
 
-## 7. Verification
-`docker run --rm yubi-p2 python -m pytest -q -rs` passes **27 passed, 0 skipped, 0 failed** in `7.06s` (including Hypothesis). `ruff check` passes cleanly.
+## 6. Empirical Benchmarks
+Docker (`python:3.11.10-slim-bookworm`, CPU, seed `20261205`, `15,019` bonds / `400` issuers, runtime about `25s`):
 
-## 8. AI Tools & Audit Log
-Tools used: **Codex**, **Antigravity**, **Claude**. Real flaws caught in `docs/AI_AUDIT_LOG.md`:
-1. **`NormalizedConformal` calibration leakage (Codex)**: `fit()` trained `scale_model` and scored `residual / scale` in-sample on `calibration`, causing `0.700` held-out coverage. Fixed via 5-fold GroupKFold OOF `train` residuals (`0.886` coverage).
-2. **`AdaptiveConformal` missing `update()` (Codex)**: shifted loop omitted `adaptive.update()`, giving static `0.261` coverage. Fixed by wiring online updates (`0.574` coverage on 15k).
-3. **`Protocol` import error (Codex)**: imported from `collections.abc` instead of `typing`, breaking Python 3.12 test collection.
+| Method (held-out test) | 0.80 cov (width) | 0.90 cov (width) | 0.95 cov (width) |
+|---|---:|---:|---:|
+| Split Conformal | 0.789 (63.43) | 0.881 (79.74) | 0.939 (96.53) |
+| Normalized Conformal | 0.784 (64.29) | 0.886 (81.99) | 0.945 (100.19) |
+
+At `0.90`, coverage is slightly under nominal (`0.881` split, issuer-bootstrap 95% CI `[0.838, 0.919]`; `0.886` normalized, CI `[0.845, 0.923]`); the guarantee is marginal with issuer-level exchangeability across `80` calibration issuers. `Gaussian` achieves `0.886` (`81.04` bps); `QuantileGBM` is on par (`0.882`, `85.80` bps) but has no guarantee.
+- **Shifted** (MAE `71.31` bps): exchangeability breaks; static `split` drops to `0.112` and `adaptive` reaches `0.574` (`150.11` bps), still far below nominal due to bounded `lr=0.02` updates lagging a large shift.
+- **Heavy-tail (`df=3`)**: methods are comparable (`0.880` gaussian / `117.86` bps, `0.868` split / `111.89` bps, `0.878` normalized / `132.61` bps); conformal's value is its distribution-free guarantee.
+- **Latency/throughput**: single `p50/p95/p99` about `8.2 / 9.2 / 9.5 ms`; throughput about `120` (single) / `75,000` bonds/s (batch); peak Python-traced memory `1.546 MB` (excludes LightGBM native memory).
+
+## 7. Trade-Off Analysis & Scalability Limits
+At 10x scale (~150k bonds), bottlenecks are 5-fold GroupKFold OOF training, sequential `QuantileGBM` fits, and Python `itertuples` cashflow discounting. Fixes: vectorize NumPy discounting, subsample OOF folds, and parallelize LightGBM (`n_jobs`).
+
+## 8. AI Assistance Audit Log
+Tools used: **Codex**, **Antigravity**, **Claude**. Real flaws from `docs/AI_AUDIT_LOG.md`:
+1. **`NormalizedConformal` leakage (Codex)**: `fit()` scored `scale_model` in-sample on `calibration`, causing `0.700` coverage on the earlier small dataset; fixed via 5-fold OOF `train` residuals (`0.886` on 15k).
+2. **`AdaptiveConformal` missing `update()` (Codex)**: shifted loop omitted online updates; fixed (`0.574` coverage on 15k).
+3. **`Protocol` import (Codex)**: imported from `collections.abc` instead of `typing`, which broke test collection.
