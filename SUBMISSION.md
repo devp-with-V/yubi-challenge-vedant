@@ -21,7 +21,7 @@ Single-bond CLI (`python -m yubi_p2.cli price --coupon 0.08 --maturity-years 6.5
 ```json
 {"coverage_level": 0.9, "point_price": 95.9983, "price_interval": [94.0504, 97.9929],
  "point_spread_bps": 220.42, "spread_interval_bps": [180.54, 260.29],
- "top_drivers": [{"feature": "rating", "contribution_bps": 38.77}]}
+ "top_drivers": [{"feature": "rating", "contribution_bps": 38.77}, {"feature": "seniority", "contribution_bps": -11.516}]}
 ```
 Full runs (`make run` / `make docker-run`) write `results/metrics.md` and `results/reliability.png`.
 
@@ -35,7 +35,7 @@ Full runs (`make run` / `make docker-run`) write `results/metrics.md` and `resul
 Verified across `28` Docker tests (including Hypothesis):
 - `lower <= point <= upper` in spread/price space; nested intervals across `[0.80, 0.90, 0.95]`.
 - Price positive, finite, and strictly decreasing in spread; issuer-disjoint splits; fixed-seed determinism.
-- Fitted models and calibrators are stateless and immutable, making batch scoring thread-safe.
+- Fitted models and split/normalized calibrators are immutable, so batch scoring is thread-safe; `AdaptiveConformal` holds per-stream state and is not shared across threads.
 - Edge cases tested: unseen issuer/sector, zero coupon, extreme maturities (`0.1`, `45.0` yrs), and `NaN` features.
 
 ## 6. Empirical Benchmarks

@@ -40,7 +40,7 @@ On `heavy_tail` (`df=3`, MAE `29.98` bps), `gaussian` (`0.880`, `117.86` bps), `
 It fits `SpreadGBM` and `SplitConformal`, outputs point price, confidence interval, spread, and `explain_top_drivers` using LightGBM SHAP contributions (`pred_contrib=True`) aggregated per feature.
 
 ## 14. How is concurrency and reproducibility handled?
-Fitted `SpreadGBM`, `SplitConformal`, and `NormalizedConformal` objects are stateless and immutable after `fit()`, making batch scoring thread-safe. Fixed seeds (`20261205`) and pinned Docker dependencies ensure identical non-timing outputs across runs.
+Fitted `SpreadGBM`, `SplitConformal`, and `NormalizedConformal` objects are immutable after `fit()`, so batch scoring is thread-safe; `AdaptiveConformal` holds per-stream state (`alpha`) and is not shared across threads. Fixed seeds (`20261205`) and pinned Docker dependencies ensure identical non-timing outputs across runs.
 
 ## 15. How are unseen issuers, missing features, and zero-coupon bonds handled?
 `issuer_id` is excluded from features; `SimpleImputer` handles `NaN`s; `OneHotEncoder(handle_unknown="ignore")` handles unseen sectors/ratings; `cashflows.py` prices `coupon=0.0` as a single principal cashflow at maturity.
