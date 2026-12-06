@@ -3,7 +3,7 @@
 - **Candidate**: Vedant Tendulkar
 - **Institution & Roll**: VIT Bhopal | 23BSA10114
 - **Repository**: https://github.com/devp-with-V/yubi-challenge-vedant
-- **Target Commit Hash**: `<COMMIT_HASH>`
+- **Target Commit Hash**: `b9226db7b107c984d3aef90783fa5b255268da7a`
 
 ## 1. Problem Definition
 Illiquid corporate bonds trade infrequently with noisy, stale, or missing quotes. Point predictions hide tail risk, so desks need calibrated price intervals with explicit guarantees and failure modes.
